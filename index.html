@@ -2,57 +2,68 @@
 <html lang="pt-PT">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Visões IP - Edição VJ Pro</title>
-    <!-- Bibliotecas para funcionamento offline -->
+    
+    <!-- PWA Meta Tags -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Visões IP">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="theme-color" content="#020617">
+
+    <!-- Manifest (PWA) -->
+    <link rel="manifest" href="data:application/json;base64,ewogICJnameIjogIlZpc8O1ZXMgSVAgUHJvIiwKICAic2hvcnRfbmFtZSI6ICJWaXPDtWVzIElQIiwKICAic3RhcnRfdXJsIjogIi4iLAogICJkaXNwbGF5IjogInN0YW5kYWxvbmUiLAogICJiYWNrZ3JvdW5kX2NvbG9yIjogIiMwMjA2MTciLAogICJ0aGVtZV9jb2xvciI6ICIjMDIwNjE3IiwKICAiaWNvbnMiOiBbCiAgICB7CiAgICAgICJzcmMiOiAiaHR0cHM6Ly9jZG4taWNvbnMtcG5nLmZsaXRpY29uLmNvbS81MTIvMzI0OS8zMjQ5OTI3LnBuZyIsCiAgICAgICJzaXplcyI6ICI1MTJ4NTEyIiwKICAgICAgInR5cGUiOiAiaW1hZ2UvcG5nIiwKICAgICAgInB1cnBvc2UiOiAiYW55IG1hc2thYmxlIgogICAgfQogIF0KfQ==">
+
+    <!-- Bibliotecas Offline -->
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
     <script src="https://unpkg.com/lucide@latest"></script>
+    
     <style>
         ::-webkit-scrollbar { display: none; }
-        body { -ms-overflow-style: none; scrollbar-width: none; background: #020617; color: white; font-family: sans-serif; }
+        body { -ms-overflow-style: none; scrollbar-width: none; background: #020617; color: white; font-family: sans-serif; -webkit-tap-highlight-color: transparent; }
         
-        /* Configuração para o Modo Clean Feed (OBS / Resolume) */
         .vj-active #remote-video-container {
             position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
             z-index: 9999; background: black; display: flex; align-items: center; justify-content: center;
         }
         
         #remote-video {
-            width: 100%;
-            height: 100%;
-            /* Padrão: Sem corte (contain) para garantir visualização total */
+            width: 100%; height: 100%;
             object-fit: var(--vj-fit, contain); 
             transform: scale(var(--vj-scale, 1));
             transition: transform 0.1s ease-out;
         }
 
         .vj-active #ui-overlay, .vj-active #rx-controls { display: none !important; }
-
-        /* Estética VJ */
         .video-glow { box-shadow: 0 0 60px -20px rgba(16, 185, 129, 0.4); }
         
         .range-slider {
-            -webkit-appearance: none;
-            width: 100%;
-            height: 8px;
-            background: #1e293b;
-            border-radius: 10px;
-            outline: none;
+            -webkit-appearance: none; width: 100%; height: 8px;
+            background: #1e293b; border-radius: 10px; outline: none;
         }
         .range-slider::-webkit-slider-thumb {
-            -webkit-appearance: none;
-            appearance: none;
-            width: 22px;
-            height: 22px;
-            background: #10b981;
-            cursor: pointer;
-            border-radius: 50%;
-            border: 2px solid white;
+            -webkit-appearance: none; appearance: none; width: 22px; height: 22px;
+            background: #10b981; cursor: pointer; border-radius: 50%; border: 2px solid white;
         }
+
+        #install-banner {
+            display: none; position: fixed; bottom: 20px; left: 20px; right: 20px;
+            background: #10b981; color: black; padding: 15px; border-radius: 15px;
+            z-index: 100; font-weight: bold; box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+            animation: slideUp 0.5s ease-out;
+        }
+        @keyframes slideUp { from { transform: translateY(100px); } to { transform: translateY(0); } }
     </style>
 </head>
 <body class="min-h-screen flex flex-col items-center justify-center p-4 overflow-hidden">
+
+    <!-- Banner de Instalação PWA -->
+    <div id="install-banner" class="flex items-center justify-between">
+        <span class="text-sm">Instalar Visões IP no ecrã inicial?</span>
+        <button onclick="installPWA()" class="bg-black text-white px-4 py-1.5 rounded-lg text-xs uppercase font-black">Instalar</button>
+    </div>
 
     <div id="ui-overlay" class="w-full max-w-md z-10">
         <!-- CABEÇALHO -->
@@ -64,7 +75,7 @@
                 <i data-lucide="aperture" class="w-10 h-10 text-emerald-400"></i>
             </div>
             <h1 class="text-4xl font-black text-white tracking-tighter uppercase">Visões <span class="text-emerald-500 font-extralight tracking-normal italic">Pro</span></h1>
-            <p class="text-[10px] text-slate-500 uppercase tracking-[0.4em] font-bold mt-2">Streaming Offline • Full Res • No Crop</p>
+            <p class="text-[10px] text-slate-500 uppercase tracking-[0.4em] font-bold mt-2">App Offline • Acesso via IP</p>
         </header>
 
         <!-- ECRÃ INICIAL -->
@@ -77,9 +88,12 @@
                     <i data-lucide="monitor" class="group-hover:scale-110 transition-transform"></i> Receptor (OBS)
                 </button>
             </div>
+            <p id="pwa-instructions" class="text-[9px] text-center text-slate-500 uppercase font-bold mt-4 px-6 hidden">
+                iOS: Toque em Partilhar <i data-lucide="share" class="inline w-3 h-3"></i> e "Adicionar ao Ecrã Principal"
+            </p>
         </main>
 
-        <!-- CONFIGURAÇÕES DE REDE -->
+        <!-- CONFIGURAÇÕES DE REDE (IP DO SERVIDOR) -->
         <main id="screen-settings" class="hidden space-y-4">
             <div class="bg-slate-900 p-8 rounded-[2rem] border border-white/10 shadow-2xl">
                 <h2 class="text-xl font-black mb-6 flex items-center gap-3">
@@ -87,28 +101,28 @@
                 </h2>
                 <div class="space-y-5">
                     <div>
-                        <label class="text-[10px] text-slate-400 block mb-2 font-black uppercase tracking-widest">IP do Servidor (Onde corre o PeerJS)</label>
+                        <label class="text-[10px] text-slate-400 block mb-2 font-black uppercase tracking-widest text-left">IP do Servidor (PC que corre o PeerJS)</label>
                         <input type="text" id="cfg-ip" placeholder="Ex: 192.168.1.50" class="w-full bg-slate-800 border border-slate-700 rounded-2xl p-4 text-sm focus:border-emerald-500 outline-none transition-all text-white font-mono">
-                    </div>
-                    <div class="p-4 bg-emerald-500/5 rounded-xl border border-emerald-500/10">
-                        <p class="text-[10px] text-emerald-500 leading-relaxed font-medium">
-                            <strong>Dica Offline:</strong> O "Servidor" é o computador que corre o comando <code>npx peerjs</code>. Ambos os dispositivos devem estar no mesmo Wi-Fi.
-                        </p>
                     </div>
                 </div>
                 <button onclick="showScreen('home')" class="w-full mt-8 bg-slate-700 py-4 rounded-2xl text-xs font-black uppercase tracking-[0.2em] hover:bg-slate-600 transition-colors">Guardar Configuração</button>
             </div>
         </main>
 
-        <!-- CONFIGURAÇÃO DA CÂMERA -->
+        <!-- CONFIGURAÇÃO DO TRANSMISSOR (IP DO TELEMÓVEL) -->
         <main id="screen-tx-setup" class="hidden space-y-4">
             <div class="bg-slate-900 p-8 rounded-[2rem] border border-white/10 shadow-2xl">
                 <h2 class="text-xl font-black mb-6 flex items-center gap-3">
-                    <i data-lucide="sliders" class="text-emerald-400 w-6 h-6"></i> Ajuste do Sensor
+                    <i data-lucide="smartphone" class="text-emerald-400 w-6 h-6"></i> Identidade da Câmara
                 </h2>
-                <div class="space-y-6">
+                <div class="space-y-5">
                     <div>
-                        <label class="text-[10px] text-slate-400 block mb-2 font-black uppercase tracking-widest">Resolução Desejada</label>
+                        <label class="text-[10px] text-slate-400 block mb-2 font-black uppercase tracking-widest text-left">Introduza o IP deste Telemóvel</label>
+                        <input type="text" id="tx-my-ip" placeholder="Ex: 192.168.1.42" class="w-full bg-slate-800 border border-slate-700 rounded-2xl p-4 text-sm focus:border-emerald-500 outline-none transition-all text-white font-mono">
+                        <p class="text-[9px] text-slate-600 mt-2 italic font-bold">Isto será usado como o seu código de acesso no Receptor.</p>
+                    </div>
+                    <div>
+                        <label class="text-[10px] text-slate-400 block mb-2 font-black uppercase tracking-widest text-left">Qualidade</label>
                         <select id="tx-resolution" class="w-full bg-slate-800 border border-slate-700 rounded-2xl p-4 text-sm outline-none text-white appearance-none">
                             <option value="max">RESOLUÇÃO MÁXIMA (4K / 8K)</option>
                             <option value="4k">4K Nativo (3840x2160)</option>
@@ -116,93 +130,72 @@
                             <option value="720p">HD (1280x720)</option>
                         </select>
                     </div>
-                    <div class="flex items-start gap-3 p-4 bg-amber-500/5 rounded-xl border border-amber-500/10">
-                        <i data-lucide="rotate-cw" class="w-4 h-4 text-amber-500 shrink-0 mt-0.5"></i>
-                        <p class="text-[10px] text-amber-500/80 italic font-medium leading-tight">
-                            Mantenha o telemóvel na horizontal antes de iniciar para garantir que o sensor bloqueia no modo deitado.
-                        </p>
-                    </div>
                 </div>
                 <button onclick="startTransmitter()" class="w-full mt-8 bg-emerald-600 hover:bg-emerald-500 py-5 rounded-2xl font-black uppercase tracking-widest shadow-lg shadow-emerald-900/40 transition-all active:scale-95">Abrir Transmissão</button>
-                <button onclick="showScreen('home')" class="w-full mt-2 py-2 text-slate-500 text-[10px] font-bold uppercase">Voltar</button>
+                <button onclick="showScreen('home')" class="w-full mt-2 py-2 text-slate-500 text-[10px] font-bold uppercase tracking-[0.1em]">Cancelar</button>
             </div>
         </main>
     </div>
 
-    <!-- TRANSMISSOR (INTERFACE NO TELEMÓVEL) -->
+    <!-- TRANSMISSOR ATIVO -->
     <main id="screen-transmitter" class="hidden w-full h-full fixed inset-0 bg-black flex flex-col items-center justify-center">
         <div class="absolute top-8 z-20 flex flex-col items-center gap-2">
-            <div class="bg-black/80 backdrop-blur-xl px-6 py-3 rounded-full border border-emerald-500/30 flex items-center gap-4 shadow-2xl">
-                <span class="text-[10px] text-slate-400 uppercase font-black tracking-tighter">Código do Sinal</span>
-                <span id="my-peer-id" class="font-mono text-2xl font-black text-emerald-400 tracking-widest">----</span>
+            <div class="bg-black/80 backdrop-blur-xl px-6 py-3 rounded-full border border-emerald-500/30 flex flex-col items-center shadow-2xl">
+                <span class="text-[9px] text-slate-500 uppercase font-black tracking-widest mb-1">Acesso via IP</span>
+                <span id="my-peer-id" class="font-mono text-2xl font-black text-emerald-400 tracking-tighter">----</span>
             </div>
-            <p class="text-[9px] text-slate-500 uppercase font-bold tracking-[0.3em]">Resolução Ativa: <span id="active-res-label">...</span></p>
+            <p id="active-res-label" class="text-[9px] text-slate-500 uppercase font-bold tracking-[0.3em] mt-2">...</p>
         </div>
-        
         <video id="local-video" autoplay playsinline muted class="w-full h-full object-cover"></video>
-        
-        <div class="absolute bottom-12 z-20 flex flex-col items-center gap-6">
-            <div class="flex items-center gap-3 bg-red-600 px-5 py-2 rounded-full shadow-lg shadow-red-900/40">
-                <div class="w-2.5 h-2.5 bg-white rounded-full animate-ping"></div>
-                <p class="text-[11px] text-white font-black uppercase tracking-widest">LIVE BROADCAST</p>
-            </div>
-            <button onclick="location.reload()" class="bg-white/5 backdrop-blur-md p-6 rounded-full border border-white/10 hover:bg-white/20 transition-all shadow-2xl">
-                <i data-lucide="x" class="text-white w-8 h-8"></i>
+        <div class="absolute bottom-12 z-20">
+            <button onclick="location.reload()" class="bg-red-500/20 backdrop-blur-md p-6 rounded-full border border-red-500/40 hover:bg-red-500/40 transition-all shadow-2xl">
+                <i data-lucide="power" class="text-white w-8 h-8"></i>
             </button>
         </div>
     </main>
 
-    <!-- RECEPTOR (INTERFACE NO PC / OBS) -->
+    <!-- RECEPTOR ATIVO -->
     <main id="screen-receiver" class="hidden w-full h-full fixed inset-0 flex flex-col items-center justify-center p-6">
-        <div id="rx-controls" class="w-full max-w-5xl bg-slate-950/80 backdrop-blur-3xl p-8 rounded-[2.5rem] border border-white/5 shadow-2xl mb-6 z-20 transition-all">
+        <div id="rx-controls" class="w-full max-w-5xl bg-slate-950/80 backdrop-blur-3xl p-8 rounded-[2.5rem] border border-white/5 shadow-2xl mb-6 z-20">
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-end">
-                <!-- Conexão -->
-                <div class="lg:col-span-4 space-y-3">
-                    <label class="text-[10px] uppercase text-slate-500 font-black tracking-[0.2em]">Introduzir Código</label>
+                <div class="lg:col-span-4 space-y-3 text-left">
+                    <label class="text-[10px] uppercase text-slate-500 font-black tracking-[0.2em]">Introduzir IP do Telemóvel</label>
                     <div class="flex gap-3">
-                        <input type="text" id="target-id" placeholder="CÓDIGO" class="w-full bg-black border border-slate-800 rounded-2xl px-5 py-3 font-mono text-2xl text-emerald-400 uppercase outline-none focus:border-emerald-500 shadow-inner">
-                        <button onclick="connectToTransmitter()" class="bg-emerald-600 hover:bg-emerald-400 px-6 rounded-2xl font-black transition-all shadow-lg shadow-emerald-900/20">
-                            <i data-lucide="zap" class="w-6 h-6"></i>
+                        <input type="text" id="target-id" placeholder="Ex: 192.168.1.42" class="w-full bg-black border border-slate-800 rounded-2xl px-5 py-3 font-mono text-xl text-emerald-400 uppercase outline-none focus:border-emerald-500 shadow-inner">
+                        <button onclick="connectToTransmitter()" class="bg-emerald-600 hover:bg-emerald-400 px-6 rounded-2xl font-black transition-all shadow-lg">
+                            <i data-lucide="plug-2" class="w-6 h-6"></i>
                         </button>
                     </div>
                 </div>
-
-                <!-- Ajuste Visual -->
-                <div class="lg:col-span-4 space-y-3">
+                <div class="lg:col-span-4 space-y-3 text-left">
                     <label class="text-[10px] uppercase text-slate-500 font-black tracking-[0.2em]">Enquadramento</label>
                     <select id="vj-aspect" onchange="updateVJStyle()" class="w-full bg-black border border-slate-800 rounded-2xl p-4 text-xs font-bold outline-none text-white appearance-none shadow-inner">
-                        <option value="contain">Original (Sem Corte / Deitado)</option>
+                        <option value="contain">Original (Sem Corte)</option>
                         <option value="cover">Preencher Ecrã (Crop)</option>
-                        <option value="fill">Forçar Esticar (Fill)</option>
                     </select>
                 </div>
-
-                <!-- Escala / Zoom -->
-                <div class="lg:col-span-4 space-y-4">
+                <div class="lg:col-span-4 space-y-4 text-left">
                     <div class="flex justify-between items-end">
-                        <label class="text-[10px] uppercase text-slate-500 font-black tracking-[0.2em]">Escala do Sinal</label>
+                        <label class="text-[10px] uppercase text-slate-500 font-black tracking-[0.2em]">Escala</label>
                         <span id="scale-val" class="text-lg text-emerald-400 font-black font-mono">100%</span>
                     </div>
                     <input type="range" id="vj-scale" min="0.1" max="2" step="0.01" value="1" oninput="updateVJStyle()" class="range-slider">
                 </div>
             </div>
-
             <div class="mt-8 flex gap-5 border-t border-white/5 pt-6">
-                <button onclick="toggleVJMode()" class="flex-1 bg-white text-black py-4 rounded-2xl text-[11px] font-black uppercase tracking-widest hover:bg-emerald-400 transition-all flex items-center justify-center gap-3 shadow-xl">
-                    <i data-lucide="expand"></i> Entrar em Modo Clean Feed (Captura OBS)
+                <button onclick="toggleVJMode()" class="flex-1 bg-white text-black py-4 rounded-2xl text-[11px] font-black uppercase tracking-widest hover:bg-emerald-400 transition-all flex items-center justify-center gap-3">
+                    <i data-lucide="expand"></i> Clean Feed (Captura OBS)
                 </button>
-                <button onclick="location.reload()" class="px-8 bg-slate-900 text-slate-500 rounded-2xl hover:text-white transition-all border border-white/5">
-                    <i data-lucide="rotate-ccw" class="w-5 h-5"></i>
+                <button onclick="location.reload()" class="px-8 bg-slate-900 text-slate-500 rounded-2xl hover:text-white transition-all">
+                    <i data-lucide="x" class="w-5 h-5"></i>
                 </button>
             </div>
         </div>
-
-        <!-- Contentor do Vídeo Recebido -->
         <div id="remote-video-container" class="relative w-full aspect-video bg-black rounded-[2rem] overflow-hidden shadow-2xl border border-white/5 video-glow">
             <video id="remote-video" autoplay playsinline class="w-full h-full"></video>
             <div id="no-signal" class="absolute inset-0 flex flex-col items-center justify-center text-slate-800 bg-slate-950">
                 <i data-lucide="video-off" class="w-20 h-20 mb-4 opacity-5"></i>
-                <p class="text-[10px] font-black tracking-[0.5em] opacity-10 uppercase">Sinal Desconectado</p>
+                <p class="text-[10px] font-black tracking-[0.5em] opacity-10 uppercase">Sem Ligação</p>
             </div>
         </div>
     </main>
@@ -211,6 +204,34 @@
         lucide.createIcons();
         let peer = null;
         let localStream = null;
+        let deferredPrompt;
+
+        // PWA Installation Logic
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredPrompt = e;
+            document.getElementById('install-banner').style.display = 'flex';
+        });
+
+        async function installPWA() {
+            if (deferredPrompt) {
+                deferredPrompt.prompt();
+                const { outcome } = await deferredPrompt.userChoice;
+                if (outcome === 'accepted') document.getElementById('install-banner').style.display = 'none';
+                deferredPrompt = null;
+            }
+        }
+
+        // Service Worker (Blob PWA)
+        if ('serviceWorker' in navigator) {
+            const swCode = `
+                const CACHE_NAME = 'visoes-pro-ip';
+                self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE_NAME).then((c) => c.add(location.href))));
+                self.addEventListener('fetch', (e) => e.respondWith(caches.match(e.request).then((res) => res || fetch(e.request))));
+            `;
+            const blob = new Blob([swCode], { type: 'text/javascript' });
+            navigator.serviceWorker.register(URL.createObjectURL(blob)).catch(() => {});
+        }
 
         function showScreen(name) {
             const list = ['home', 'settings', 'tx-setup', 'transmitter', 'receiver'];
@@ -218,10 +239,11 @@
             document.getElementById('screen-'+name)?.classList.remove('hidden');
         }
 
-        // Recuperar IP guardado
         window.onload = () => {
-            const savedIp = localStorage.getItem('vj-peer-ip');
-            if (savedIp) document.getElementById('cfg-ip').value = savedIp;
+            const savedIpServer = localStorage.getItem('vj-peer-ip');
+            if (savedIpServer) document.getElementById('cfg-ip').value = savedIpServer;
+            const savedMyIp = localStorage.getItem('vj-my-ip');
+            if (savedMyIp) document.getElementById('tx-my-ip').value = savedMyIp;
         };
 
         function getPeerConfig() {
@@ -233,76 +255,47 @@
             return { debug: 1 };
         }
 
-        function setupPeerEvents(p) {
-            p.on('disconnected', () => {
-                console.warn("Sinal de rede perdido. A tentar reconectar...");
-                p.reconnect();
-            });
-            p.on('error', err => {
-                console.error("Erro PeerJS:", err.type);
-                if (err.type === 'server-error' || err.type === 'network') {
-                    setTimeout(() => { if (!p.destroyed) p.reconnect(); }, 3000);
-                }
-            });
-            p.on('open', () => {
-                // Heartbeat para manter o socket ativo em redes instáveis
-                const beat = () => { if (p.open) { p.socket.send({type:'HEARTBEAT'}); setTimeout(beat, 5000); }};
-                beat();
-            });
-        }
-
         async function startTransmitter() {
+            const myIp = document.getElementById('tx-my-ip').value.trim();
             const resType = document.getElementById('tx-resolution').value;
-            // Prioridade para modo deitado (ideal width maior que height)
-            let videoConstraints = { 
-                facingMode: 'environment',
-                frameRate: { ideal: 60, max: 60 }
-            };
 
-            // Configuração da resolução máxima pedida ao sensor
-            if (resType === 'max') {
-                videoConstraints.width = { ideal: 7680 }; 
-                videoConstraints.height = { ideal: 4320 };
-            } else if (resType === '4k') {
-                videoConstraints.width = { ideal: 3840 };
-                videoConstraints.height = { ideal: 2160 };
-            } else if (resType === '1080p') {
-                videoConstraints.width = { ideal: 1920 };
-                videoConstraints.height = { ideal: 1080 };
-            } else {
-                videoConstraints.width = { ideal: 1280 };
-                videoConstraints.height = { ideal: 720 };
+            if (!myIp) {
+                alert("Por favor, introduza o IP do seu telemóvel para servir de identificador.");
+                return;
             }
+            localStorage.setItem('vj-my-ip', myIp);
+
+            let videoConstraints = { facingMode: 'environment', frameRate: { ideal: 60 } };
+            if (resType === 'max') { videoConstraints.width = { ideal: 7680 }; videoConstraints.height = { ideal: 4320 }; }
+            else if (resType === '4k') { videoConstraints.width = { ideal: 3840 }; videoConstraints.height = { ideal: 2160 }; }
+            else if (resType === '1080p') { videoConstraints.width = { ideal: 1920 }; videoConstraints.height = { ideal: 1080 }; }
+            else { videoConstraints.width = { ideal: 1280 }; videoConstraints.height = { ideal: 720 }; }
 
             try {
                 localStream = await navigator.mediaDevices.getUserMedia({ video: videoConstraints, audio: false });
-                const v = document.getElementById('local-video');
-                v.srcObject = localStream;
-                
-                // Mostrar a resolução real que o sensor entregou
+                document.getElementById('local-video').srcObject = localStream;
                 const tracks = localStream.getVideoTracks()[0].getSettings();
                 document.getElementById('active-res-label').innerText = `${tracks.width}x${tracks.height} @ ${Math.round(tracks.frameRate || 0)}fps`;
-
+                
                 showScreen('transmitter');
-
-                const id = Math.random().toString(36).substring(2, 6).toUpperCase();
-                peer = new Peer(id, getPeerConfig());
-                setupPeerEvents(peer);
+                
+                // Usamos o IP introduzido como o ID do Peer
+                peer = new Peer(myIp, getPeerConfig());
                 
                 peer.on('open', i => document.getElementById('my-peer-id').innerText = i);
                 peer.on('connection', conn => peer.call(conn.peer, localStream));
-
-            } catch (e) { 
-                console.error(e);
-                alert("Erro: O sensor não suporta esta resolução ou a permissão foi negada. Tenta uma resolução menor."); 
-            }
+                peer.on('disconnected', () => peer.reconnect());
+                peer.on('error', (err) => {
+                    if(err.type === 'unavailable-id') alert("Este IP já está em uso na rede!");
+                    else console.error(err);
+                });
+                
+            } catch (e) { alert("Erro ao abrir câmara."); }
         }
 
         function startReceiver() {
             showScreen('receiver');
             peer = new Peer(getPeerConfig());
-            setupPeerEvents(peer);
-            
             peer.on('call', call => {
                 call.answer();
                 call.on('stream', stream => {
@@ -312,37 +305,23 @@
                     v.play();
                 });
             });
+            peer.on('disconnected', () => peer.reconnect());
         }
 
         function connectToTransmitter() {
-            const tid = document.getElementById('target-id').value.toUpperCase();
-            if(tid && peer) {
-                const btn = document.querySelector('#screen-receiver button');
-                btn.innerHTML = '<i data-lucide="loader" class="animate-spin w-6 h-6"></i>';
-                lucide.createIcons();
-                peer.connect(tid);
-                setTimeout(() => { 
-                    btn.innerHTML = '<i data-lucide="zap" class="w-6 h-6"></i>'; 
-                    lucide.createIcons(); 
-                }, 2000);
-            }
+            const tid = document.getElementById('target-id').value.trim();
+            if(tid && peer) peer.connect(tid);
         }
 
         function toggleVJMode() {
             document.body.classList.toggle('vj-active');
-            const handler = (e) => {
-                if(e.key === 'Escape') {
-                    document.body.classList.remove('vj-active');
-                    window.removeEventListener('keydown', handler);
-                }
-            };
+            const handler = (e) => { if(e.key === 'Escape') { document.body.classList.remove('vj-active'); window.removeEventListener('keydown', handler); } };
             window.addEventListener('keydown', handler);
         }
 
         function updateVJStyle() {
             const fit = document.getElementById('vj-aspect').value;
             const scale = document.getElementById('vj-scale').value;
-            
             document.documentElement.style.setProperty('--vj-fit', fit);
             document.documentElement.style.setProperty('--vj-scale', scale);
             document.getElementById('scale-val').innerText = Math.round(scale * 100) + '%';
