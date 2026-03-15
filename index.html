@@ -1,670 +1,261 @@
 <!DOCTYPE html>
-<html lang="pt-PT">
+<html lang="pt-BR">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Visões IP</title>
-    
-    <!-- =========================================================================
-         INSTRUÇÕES PARA MODO 100% OFFLINE (Sem Internet)
-         Para usar isto numa rede isolada, descarregue os 3 ficheiros abaixo, 
-         guarde-os na mesma pasta deste ficheiro e troque os links pelos locais:
-         
-         1. Tailwind CSS: https://cdn.tailwindcss.com -> <script src="tailwind.js"></script>
-         2. PeerJS: https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js -> <script src="peerjs.min.js"></script>
-         3. Lucide Icons: https://unpkg.com/lucide@latest -> <script src="lucide.min.js"></script>
-         ========================================================================= -->
-         
-    <!-- Tailwind CSS para Estilização -->
+    <title>Visões IP - Edição VJ 4K</title>
+    <!-- Bibliotecas para funcionamento offline (recomenda-se baixar os arquivos para uso em rede isolada) -->
     <script src="https://cdn.tailwindcss.com"></script>
-    <!-- PeerJS para ligação WebRTC Ponto a Ponto -->
     <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
-    <!-- Ícones Lucide -->
     <script src="https://unpkg.com/lucide@latest"></script>
     <style>
-        /* Oculta a barra de rolagem mas mantém a funcionalidade */
         ::-webkit-scrollbar { display: none; }
-        body { -ms-overflow-style: none; scrollbar-width: none; }
+        body { -ms-overflow-style: none; scrollbar-width: none; background: #020617; color: white; font-family: sans-serif; }
+        
+        /* CSS para o Modo Clean Feed (OBS / Resolume) */
+        .vj-active #remote-video-container {
+            position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+            z-index: 9999; background: black; display: flex; align-items: center; justify-content: center;
+        }
+        .vj-active #remote-video {
+            width: 100%; height: 100%; object-fit: var(--vj-fit, cover);
+        }
+        .vj-active #ui-overlay, .vj-active #rx-controls { display: none !important; }
+
+        /* Estilo para brilho no container de vídeo */
+        .video-glow { box-shadow: 0 0 40px -10px rgba(16, 185, 129, 0.2); }
     </style>
 </head>
-<body class="bg-slate-900 text-slate-100 min-h-screen font-sans antialiased flex flex-col items-center justify-center p-4">
+<body class="min-h-screen flex flex-col items-center justify-center p-4 overflow-hidden">
 
-    <!-- CABEÇALHO -->
-    <header class="text-center mb-8 relative w-full max-w-md">
-        <button onclick="showScreen('settings')" class="absolute right-0 top-2 p-2 text-slate-400 hover:text-white transition-colors" title="Configurações (Modo Offline)">
-            <i data-lucide="settings" class="w-6 h-6"></i>
-        </button>
-        
-        <div class="flex items-center justify-center gap-2 mb-2">
-            <i data-lucide="cctv" class="w-10 h-10 text-emerald-400"></i>
-            <h1 class="text-3xl font-bold tracking-tight text-white">Visões IP</h1>
-        </div>
-        <p class="text-slate-400 text-sm">Transmissão Ponto a Ponto via WebRTC</p>
-    </header>
-
-    <!-- ECRÃ INICIAL: ESCOLHA DE MODO -->
-    <main id="screen-home" class="w-full max-w-md flex flex-col gap-4 transition-all duration-300">
-        <div class="bg-slate-800 p-6 rounded-2xl border border-slate-700 shadow-xl text-center">
-            <h2 class="text-lg font-medium mb-6">Escolha o modo de operação:</h2>
-            
-            <button onclick="startTransmitter()" class="w-full flex items-center justify-center gap-3 bg-emerald-600 hover:bg-emerald-500 text-white py-4 px-6 rounded-xl font-semibold transition-colors mb-4 group">
-                <i data-lucide="video" class="w-6 h-6 group-hover:scale-110 transition-transform"></i>
-                Transmitir Câmara (Telemóvel)
+    <div id="ui-overlay" class="w-full max-w-md z-10">
+        <!-- CABEÇALHO -->
+        <header class="text-center mb-8 relative">
+            <button onclick="showScreen('settings')" class="absolute right-0 top-0 p-2 text-slate-500 hover:text-white transition-colors">
+                <i data-lucide="settings" class="w-6 h-6"></i>
             </button>
-            
-            <button onclick="startReceiver()" class="w-full flex items-center justify-center gap-3 bg-blue-600 hover:bg-blue-500 text-white py-4 px-6 rounded-xl font-semibold transition-colors mb-4 group">
-                <i data-lucide="monitor-play" class="w-6 h-6 group-hover:scale-110 transition-transform"></i>
-                Visualizar Câmara (Monitor)
-            </button>
-
-            <div class="relative flex py-2 items-center">
-                <div class="flex-grow border-t border-slate-600"></div>
-                <span class="flex-shrink-0 mx-4 text-slate-500 text-sm">Câmaras de Segurança</span>
-                <div class="flex-grow border-t border-slate-600"></div>
+            <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-emerald-500/10 mb-4 border border-emerald-500/20">
+                <i data-lucide="camera" class="w-8 h-8 text-emerald-400"></i>
             </div>
+            <h1 class="text-3xl font-black text-white tracking-tighter">VISÕES <span class="text-emerald-500">IP</span></h1>
+            <p class="text-[10px] text-slate-500 uppercase tracking-[0.3em] font-bold mt-1">Sinal 4K Offline para VJs</p>
+        </header>
 
-            <button onclick="startIPCamMode()" class="w-full mt-2 flex items-center justify-center gap-3 bg-slate-700 hover:bg-slate-600 text-white py-4 px-6 rounded-xl font-semibold transition-colors group">
-                <i data-lucide="cctv" class="w-6 h-6 group-hover:scale-110 transition-transform text-amber-400"></i>
-                Conectar Câmara IP (Rede)
-            </button>
-        </div>
-        
-        <div class="text-xs text-slate-500 text-center mt-4">
-            <p>Nota: O transmissor necessita de estar num ambiente seguro (HTTPS ou localhost) para aceder à câmara.</p>
-        </div>
-    </main>
-
-    <!-- ECRÃ CONFIGURAÇÕES (OFFLINE) -->
-    <main id="screen-settings" class="w-full max-w-md hidden flex-col gap-4 transition-all duration-300">
-        <div class="bg-slate-800 p-6 rounded-2xl border border-slate-700 shadow-xl">
-            <h3 class="text-lg font-medium text-white mb-4 flex items-center gap-2">
-                <i data-lucide="network" class="w-5 h-5 text-blue-400"></i>
-                Configurações de Rede (Offline)
-            </h3>
-            
-            <p class="text-sm text-slate-400 mb-6">Para operar sem internet, deve configurar um Servidor PeerJS local na sua intranet.</p>
-            
-            <div class="mb-4 flex items-center gap-3 bg-slate-900 p-3 rounded-lg border border-slate-700">
-                <input type="checkbox" id="cfg-use-local" class="w-5 h-5 accent-blue-500 cursor-pointer" onchange="toggleLocalServerFields()">
-                <label for="cfg-use-local" class="text-sm font-medium cursor-pointer">Usar Servidor Local (Intranet)</label>
-            </div>
-
-            <div id="local-server-fields" class="space-y-4 opacity-50 pointer-events-none transition-opacity">
-                <div>
-                    <label class="block text-sm text-slate-400 mb-1">IP do Servidor Local</label>
-                    <input type="text" id="cfg-ip" placeholder="ex: 192.168.1.50" class="w-full bg-slate-900 border border-slate-600 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-blue-500">
-                </div>
-                <div>
-                    <label class="block text-sm text-slate-400 mb-1">Porta</label>
-                    <input type="number" id="cfg-port" placeholder="9000" value="9000" class="w-full bg-slate-900 border border-slate-600 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-blue-500">
-                </div>
-                <p class="text-xs text-amber-400/80 italic">O servidor deve ser iniciado com: <br> <code class="bg-black/50 px-1 py-0.5 rounded">npx peerjs --port 9000 --path /myapp</code></p>
-            </div>
-
-            <button onclick="saveSettingsAndHome()" class="w-full mt-6 bg-blue-600 hover:bg-blue-500 px-6 py-3 rounded-xl font-semibold flex items-center justify-center gap-2 transition-colors">
-                <i data-lucide="save" class="w-5 h-5"></i>
-                Guardar Configurações
-            </button>
-
-            <!-- NOVA SECÇÃO: PACOTE OFFLINE -->
-            <div class="mt-8 border-t border-slate-700 pt-6">
-                <h4 class="text-md font-medium text-white mb-2 flex items-center gap-2">
-                    <i data-lucide="folder-down" class="w-5 h-5 text-emerald-400"></i>
-                    Pacote 100% Offline
-                </h4>
-                <p class="text-xs text-slate-400 mb-4 text-left">Descarregue uma pasta ZIP com este site e todos os ficheiros (Tailwind, PeerJS, Ícones) para usar numa intranet sem qualquer acesso à internet.</p>
-                
-                <button id="btn-download-zip" onclick="downloadOfflinePackage()" class="w-full bg-emerald-600 hover:bg-emerald-500 px-6 py-3 rounded-xl font-semibold flex items-center justify-center gap-2 transition-colors">
-                    <span id="icon-container-zip"><i data-lucide="download-cloud" class="w-5 h-5"></i></span>
-                    <span id="txt-download-zip">Descarregar Pacote (.zip)</span>
+        <!-- TELA INICIAL -->
+        <main id="screen-home" class="space-y-4">
+            <div class="bg-slate-900/50 p-6 rounded-3xl border border-white/5 backdrop-blur-xl shadow-2xl">
+                <button onclick="showScreen('tx-setup')" class="w-full bg-emerald-600 hover:bg-emerald-500 py-5 rounded-2xl font-bold flex items-center justify-center gap-3 mb-4 transition-all active:scale-95 shadow-lg shadow-emerald-900/20">
+                    <i data-lucide="smartphone"></i> Celular (Câmera)
+                </button>
+                <button onclick="startReceiver()" class="w-full bg-slate-800 hover:bg-slate-700 py-5 rounded-2xl font-bold flex items-center justify-center gap-3 transition-all active:scale-95 border border-white/5">
+                    <i data-lucide="monitor"></i> PC / OBS (Receptor)
                 </button>
             </div>
-        </div>
-    </main>
+        </main>
 
-    <!-- ECRÃ 2: MODO TRANSMISSOR -->
-    <main id="screen-transmitter" class="w-full max-w-2xl hidden flex-col items-center gap-4 transition-all duration-300">
+        <!-- CONFIGURAÇÕES DE REDE -->
+        <main id="screen-settings" class="hidden space-y-4">
+            <div class="bg-slate-900 p-6 rounded-3xl border border-white/10 shadow-2xl">
+                <h2 class="text-lg font-bold mb-4 flex items-center gap-2">
+                    <i data-lucide="network" class="text-emerald-400 w-5 h-5"></i> Servidor Local
+                </h2>
+                <div class="space-y-4">
+                    <div>
+                        <label class="text-xs text-slate-400 block mb-1 font-semibold">IP do PC (Servidor PeerJS)</label>
+                        <input type="text" id="cfg-ip" placeholder="Ex: 192.168.1.50" class="w-full bg-slate-800 border border-slate-700 rounded-xl p-3 text-sm focus:border-emerald-500 outline-none transition-all">
+                    </div>
+                    <p class="text-[10px] text-amber-500 leading-relaxed italic">Dica: Para modo offline, execute o comando "npx peerjs" no terminal do seu computador.</p>
+                </div>
+                <button onclick="showScreen('home')" class="w-full mt-6 bg-slate-700 py-3 rounded-xl text-sm font-bold uppercase tracking-widest">Salvar e Voltar</button>
+            </div>
+        </main>
+
+        <!-- CONFIGURAÇÃO DO TRANSMISSOR (RESOLUÇÃO) -->
+        <main id="screen-tx-setup" class="hidden space-y-4">
+            <div class="bg-slate-900 p-6 rounded-3xl border border-white/10">
+                <h2 class="text-lg font-bold mb-4">Ajustes da Câmera</h2>
+                <div class="space-y-4">
+                    <div>
+                        <label class="text-xs text-slate-400 block mb-1">Qualidade da Imagem</label>
+                        <select id="tx-resolution" class="w-full bg-slate-800 border border-slate-700 rounded-xl p-3 text-sm outline-none text-white">
+                            <option value="4k">4K Ultra HD (3840x2160)</option>
+                            <option value="1080p" selected>Full HD (1920x1080)</option>
+                            <option value="720p">HD (1280x720)</option>
+                        </select>
+                    </div>
+                    <p class="text-[10px] text-slate-500 italic">Certifique-se de manter o celular na horizontal.</p>
+                </div>
+                <button onclick="startTransmitter()" class="w-full mt-6 bg-emerald-600 py-4 rounded-xl font-bold uppercase">Iniciar Câmera</button>
+                <button onclick="showScreen('home')" class="w-full mt-2 py-2 text-slate-500 text-xs">Cancelar</button>
+            </div>
+        </main>
+    </div>
+
+    <!-- TELA TRANSMISSOR (NO CELULAR) -->
+    <main id="screen-transmitter" class="hidden w-full h-full fixed inset-0 bg-black flex flex-col items-center justify-center">
+        <div class="absolute top-6 z-20 flex gap-2">
+            <div class="bg-black/60 backdrop-blur-md px-4 py-2 rounded-full border border-emerald-500/50 flex items-center gap-3">
+                <span class="text-[10px] text-slate-400 uppercase font-bold">Código:</span>
+                <span id="my-peer-id" class="font-mono text-lg font-black text-emerald-400">---</span>
+            </div>
+        </div>
         
-        <div class="w-full bg-slate-800 p-4 rounded-2xl border border-slate-700 flex flex-col items-center shadow-lg">
-            <p class="text-sm text-slate-400 mb-1">O seu Código de Transmissão:</p>
-            <div class="flex items-center gap-2 bg-slate-900 px-4 py-2 rounded-lg border border-slate-600">
-                <span id="my-peer-id" class="text-2xl font-mono text-emerald-400 font-bold tracking-wider">Aguarde...</span>
-                <button onclick="copyId()" class="p-2 text-slate-400 hover:text-white transition-colors" title="Copiar ID">
-                    <i data-lucide="copy" class="w-5 h-5"></i>
-                </button>
-            </div>
-            <p id="tx-status" class="text-sm text-amber-400 mt-3 animate-pulse">A aguardar ligação de um monitor...</p>
-        </div>
-
-        <div class="relative w-full rounded-2xl overflow-hidden bg-black aspect-video border-2 border-slate-700 shadow-2xl">
-            <!-- Vídeo local (câmara) silenciado para não dar eco -->
-            <video id="local-video" autoplay playsinline muted class="w-full h-full object-cover"></video>
-            
-            <div class="absolute top-4 right-4 bg-black/60 backdrop-blur-sm px-3 py-1 rounded-full flex items-center gap-2 border border-white/10">
-                <div class="w-2 h-2 rounded-full bg-red-500 animate-pulse"></div>
-                <span class="text-xs font-semibold text-white/90">EM DIRETO</span>
-            </div>
-        </div>
-
-        <button onclick="stopAndHome()" class="mt-4 px-6 py-2 bg-slate-700 hover:bg-slate-600 rounded-full text-sm font-medium transition-colors flex items-center gap-2">
-            <i data-lucide="arrow-left" class="w-4 h-4"></i> Voltar
-        </button>
-    </main>
-
-    <!-- ECRÃ 3: MODO RECETOR (MONITOR) -->
-    <main id="screen-receiver" class="w-full max-w-3xl hidden flex-col items-center gap-4 transition-all duration-300">
+        <video id="local-video" autoplay playsinline muted class="w-full h-full object-cover"></video>
         
-        <div class="w-full bg-slate-800 p-4 rounded-2xl border border-slate-700 shadow-lg" id="connect-panel">
-            <label class="block text-sm text-slate-400 mb-2">Digite o Código de Transmissão:</label>
-            <div class="flex gap-2">
-                <input type="text" id="target-id" placeholder="Ex: a1b2c3d4" class="flex-1 bg-slate-900 border border-slate-600 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 font-mono text-lg uppercase transition-all">
-                <button id="btn-connect" onclick="connectToTransmitter()" disabled class="bg-blue-600 hover:bg-blue-500 disabled:bg-slate-600 disabled:cursor-not-allowed px-6 py-3 rounded-xl font-semibold flex items-center gap-2 transition-colors">
-                    <i data-lucide="plug" class="w-5 h-5"></i>
-                    Ligar
-                </button>
-            </div>
-            <p id="rx-status" class="text-sm text-slate-400 mt-3"></p>
-        </div>
-
-        <div class="relative w-full rounded-2xl overflow-hidden bg-black aspect-video border-2 border-slate-700 shadow-2xl">
-            <!-- Vídeo remoto -->
-            <video id="remote-video" autoplay playsinline class="w-full h-full object-contain"></video>
-            
-            <div id="no-signal" class="absolute inset-0 flex flex-col items-center justify-center text-slate-600">
-                <i data-lucide="video-off" class="w-16 h-16 mb-4 opacity-50"></i>
-                <p class="font-medium text-lg">Sem Sinal</p>
-            </div>
-        </div>
-
-        <button onclick="stopAndHome()" class="mt-4 px-6 py-2 bg-slate-700 hover:bg-slate-600 rounded-full text-sm font-medium transition-colors flex items-center gap-2">
-            <i data-lucide="arrow-left" class="w-4 h-4"></i> Voltar
-        </button>
-    </main>
-
-    <!-- ECRÃ 4: MODO CÂMARA IP DE SEGURANÇA -->
-    <main id="screen-ipcam" class="w-full max-w-3xl hidden flex-col items-center gap-4 transition-all duration-300">
-        
-        <div class="w-full bg-slate-800 p-4 rounded-2xl border border-slate-700 shadow-lg">
-            <h3 class="text-lg font-medium text-white mb-4 flex items-center gap-2">
-                <i data-lucide="settings-2" class="w-5 h-5 text-amber-400"></i>
-                Configuração da Câmara IP
-            </h3>
-            
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
-                <div>
-                    <label class="block text-sm text-slate-400 mb-1">IP da Câmara (ex: 192.168.1.100)</label>
-                    <input type="text" id="ipcam-ip" placeholder="192.168.1.X" class="w-full bg-slate-900 border border-slate-600 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-amber-500">
-                </div>
-                <div>
-                    <label class="block text-sm text-slate-400 mb-1">Caminho do Stream (ex: /video.mjpg)</label>
-                    <input type="text" id="ipcam-path" placeholder="/cgi-bin/mjpeg" class="w-full bg-slate-900 border border-slate-600 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-amber-500">
-                </div>
-                <div>
-                    <label class="block text-sm text-slate-400 mb-1">Utilizador (Admin)</label>
-                    <input type="text" id="ipcam-user" placeholder="admin" class="w-full bg-slate-900 border border-slate-600 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-amber-500">
-                </div>
-                <div>
-                    <label class="block text-sm text-slate-400 mb-1">Palavra-passe</label>
-                    <input type="password" id="ipcam-pass" placeholder="••••••••" class="w-full bg-slate-900 border border-slate-600 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-amber-500">
-                </div>
-            </div>
-
-            <button onclick="connectIPCam()" class="w-full bg-amber-600 hover:bg-amber-500 px-6 py-3 rounded-xl font-semibold flex items-center justify-center gap-2 transition-colors">
-                <i data-lucide="play" class="w-5 h-5"></i>
-                Visualizar Câmara
+        <div class="absolute bottom-10 z-20 flex flex-col items-center gap-4">
+            <p class="text-[10px] bg-red-600 px-3 py-1 rounded-full font-bold animate-pulse">AO VIVO</p>
+            <button onclick="location.reload()" class="bg-white/10 backdrop-blur-md p-4 rounded-full border border-white/20">
+                <i data-lucide="x" class="text-white w-6 h-6"></i>
             </button>
-            
-            <div class="mt-4 p-3 bg-slate-900/50 rounded-lg border border-slate-700">
-                <p class="text-xs text-slate-400 leading-relaxed">
-                    <strong class="text-amber-400">Atenção:</strong> Navegadores bloqueiam streams <b>RTSP</b>. Este recurso funciona apenas com câmaras configuradas para transmitir via <b>HTTP / MJPEG</b>. Verifique no manual da sua câmara qual é o "Caminho do Stream" correto.
-                </p>
-            </div>
         </div>
-
-        <div class="relative w-full rounded-2xl overflow-hidden bg-black aspect-video border-2 border-slate-700 shadow-2xl flex items-center justify-center">
-            <!-- Usamos IMG porque fluxos MJPEG são essencialmente imagens que se atualizam continuamente -->
-            <img id="ipcam-viewer" class="w-full h-full object-contain hidden" alt="Stream da Câmara IP">
-            
-            <div id="ipcam-no-signal" class="absolute inset-0 flex flex-col items-center justify-center text-slate-600">
-                <i data-lucide="camera-off" class="w-16 h-16 mb-4 opacity-50"></i>
-                <p class="font-medium text-lg">A aguardar Ligação</p>
-            </div>
-        </div>
-
-        <button onclick="stopAndHome()" class="mt-4 px-6 py-2 bg-slate-700 hover:bg-slate-600 rounded-full text-sm font-medium transition-colors flex items-center gap-2">
-            <i data-lucide="arrow-left" class="w-4 h-4"></i> Voltar
-        </button>
     </main>
 
-    <!-- LOGIC SCRIPTS -->
+    <!-- TELA RECEPTOR (NO PC / OBS) -->
+    <main id="screen-receiver" class="hidden w-full h-full fixed inset-0 flex flex-col items-center justify-center p-4">
+        <div id="rx-controls" class="w-full max-w-2xl bg-slate-900/90 backdrop-blur-xl p-6 rounded-3xl border border-white/10 shadow-2xl mb-4 grid grid-cols-2 gap-4 z-20">
+            <div class="col-span-2 flex gap-2">
+                <input type="text" id="target-id" placeholder="CÓDIGO DA CÂMERA" class="flex-1 bg-black border border-slate-700 rounded-xl px-4 py-3 font-mono text-xl text-emerald-400 uppercase outline-none focus:border-emerald-500">
+                <button onclick="connectToTransmitter()" class="bg-emerald-600 hover:bg-emerald-500 px-6 rounded-xl font-bold transition-all">CONECTAR</button>
+            </div>
+            
+            <div class="space-y-1">
+                <label class="text-[10px] uppercase text-slate-500 font-bold">Ajuste de Tela</label>
+                <select id="vj-aspect" onchange="updateVJStyle()" class="w-full bg-black border border-slate-700 rounded-lg p-2 text-xs outline-none text-white">
+                    <option value="cover">Preencher (Corte)</option>
+                    <option value="contain">Ajustar (Barras)</option>
+                    <option value="fill">Esticar (Distorcer)</option>
+                </select>
+            </div>
+            
+            <div class="space-y-1">
+                <label class="text-[10px] uppercase text-slate-500 font-bold">Saída OBS</label>
+                <button onclick="toggleVJMode()" class="w-full bg-white text-black py-2 rounded-lg text-[10px] font-black uppercase hover:bg-emerald-400 transition-colors">Modo Clean Feed</button>
+            </div>
+        </div>
+
+        <div id="remote-video-container" class="relative w-full aspect-video bg-black rounded-3xl overflow-hidden shadow-2xl border border-white/10 video-glow">
+            <video id="remote-video" autoplay playsinline class="w-full h-full object-cover"></video>
+            <div id="no-signal" class="absolute inset-0 flex flex-col items-center justify-center text-slate-800 bg-slate-950">
+                <i data-lucide="video-off" class="w-16 h-16 mb-2 opacity-20"></i>
+                <p class="text-xs font-black tracking-widest opacity-20 uppercase">Sem Sinal 4K</p>
+            </div>
+        </div>
+        
+        <button onclick="location.reload()" class="mt-6 text-slate-500 text-xs font-bold uppercase tracking-widest hover:text-white transition-colors">Encerrar Sessão</button>
+    </main>
+
     <script>
-        // Inicializa ícones
         lucide.createIcons();
-
         let peer = null;
         let localStream = null;
-        let currentCall = null;
-        
-        // Elementos da UI
-        const screens = {
-            home: document.getElementById('screen-home'),
-            transmitter: document.getElementById('screen-transmitter'),
-            receiver: document.getElementById('screen-receiver'),
-            ipcam: document.getElementById('screen-ipcam'),
-            settings: document.getElementById('screen-settings')
-        };
 
-        // --- SISTEMA DE CONFIGURAÇÕES (LOCAL STORAGE) ---
-        function loadSettings() {
-            const useLocal = localStorage.getItem('cfg-use-local') === 'true';
-            const ip = localStorage.getItem('cfg-ip') || '';
-            const port = localStorage.getItem('cfg-port') || '9000';
-
-            document.getElementById('cfg-use-local').checked = useLocal;
-            document.getElementById('cfg-ip').value = ip;
-            document.getElementById('cfg-port').value = port;
-            toggleLocalServerFields();
+        // Gerencia a troca de telas
+        function showScreen(name) {
+            const list = ['home', 'settings', 'tx-setup', 'transmitter', 'receiver'];
+            list.forEach(s => {
+                const el = document.getElementById('screen-'+s);
+                if(el) el.classList.add('hidden');
+            });
+            document.getElementById('screen-'+name).classList.remove('hidden');
         }
 
-        function toggleLocalServerFields() {
-            const isChecked = document.getElementById('cfg-use-local').checked;
-            const fields = document.getElementById('local-server-fields');
-            if(isChecked) {
-                fields.classList.remove('opacity-50', 'pointer-events-none');
-            } else {
-                fields.classList.add('opacity-50', 'pointer-events-none');
-            }
-        }
-
-        function saveSettingsAndHome() {
-            localStorage.setItem('cfg-use-local', document.getElementById('cfg-use-local').checked);
-            localStorage.setItem('cfg-ip', document.getElementById('cfg-ip').value);
-            localStorage.setItem('cfg-port', document.getElementById('cfg-port').value);
-            showScreen('home');
-        }
-
-        // --- SISTEMA DE DOWNLOAD DO PACOTE OFFLINE ---
-        async function downloadOfflinePackage() {
-            const btn = document.getElementById('btn-download-zip');
-            const txt = document.getElementById('txt-download-zip');
-            const iconContainer = document.getElementById('icon-container-zip');
-            
-            // Estado de carregamento
-            btn.disabled = true;
-            btn.classList.replace('bg-emerald-600', 'bg-slate-600');
-            btn.classList.replace('hover:bg-emerald-500', 'hover:bg-slate-500');
-            iconContainer.innerHTML = '<i data-lucide="loader" class="w-5 h-5 animate-spin"></i>';
-            txt.innerText = 'A preparar ficheiros...';
-            lucide.createIcons();
-
-            try {
-                // 1. Carrega a biblioteca JSZip dinamicamente apenas quando necessário
-                if (typeof JSZip === 'undefined') {
-                    await new Promise((resolve, reject) => {
-                        const script = document.createElement('script');
-                        script.src = 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';
-                        script.onload = resolve;
-                        script.onerror = reject;
-                        document.head.appendChild(script);
-                    });
-                }
-
-                const zip = new JSZip();
-
-                // 2. Transfere os ficheiros das dependências com Sistema de Prevenção de Falhas
-                const filesToFetch = [
-                    { url: 'https://cdn.tailwindcss.com', name: 'tailwind.js' },
-                    { url: 'https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js', name: 'peerjs.min.js' },
-                    { url: 'https://unpkg.com/lucide@latest', name: 'lucide.min.js' }
-                ];
-
-                for (const file of filesToFetch) {
-                    txt.innerText = `A transferir ${file.name}...`;
-                    let content = '';
-                    try {
-                        // Tenta o download direto primeiro
-                        const response = await fetch(file.url);
-                        if (!response.ok) throw new Error('Status não ok');
-                        content = await response.text();
-                    } catch (e) {
-                        console.warn(`Download direto falhou para ${file.name}. A tentar via proxy...`);
-                        try {
-                            // Tenta proxy secundário
-                            const proxyUrl = 'https://api.allorigins.win/raw?url=' + encodeURIComponent(file.url);
-                            const proxyRes = await fetch(proxyUrl);
-                            if (!proxyRes.ok) throw new Error('Falha no proxy');
-                            content = await proxyRes.text();
-                        } catch (proxyErr) {
-                            // FALLBACK SEGURO: Cria o arquivo com instruções em vez de crashar a aplicação
-                            console.warn(`O navegador bloqueou a transferência de ${file.name}. A gerar ficheiro de aviso manual.`);
-                            content = `/* ERRO DE TRANSFERÊNCIA
----------------------
-O seu navegador bloqueou o download automático deste ficheiro por motivos de segurança (Políticas CORS/CSP do Canvas).
-
-Para que o sistema offline funcione perfeitamente, por favor:
-1. Aceda ao seguinte endereço no seu navegador: 
-   ${file.url}
-2. Selecione e copie todo o código que aparecer na página.
-3. Cole o código copiado dentro deste ficheiro, apagando este aviso.
-*/`;
-                        }
-                    }
-                    zip.file(file.name, content);
-                }
-
-                txt.innerText = 'A processar HTML...';
-
-                // 3. Puxa o código HTML atual da página com captura de erro segura
-                let htmlContent = '';
-                try {
-                    const res = await fetch(window.location.href);
-                    if (!res.ok) throw new Error('Local fetch failed');
-                    htmlContent = await res.text();
-                } catch (e) {
-                    htmlContent = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
-                }
-
-                // Substitui os links da internet por links locais
-                htmlContent = htmlContent.replace('src="https://cdn.tailwindcss.com"', 'src="tailwind.js"');
-                htmlContent = htmlContent.replace('src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"', 'src="peerjs.min.js"');
-                htmlContent = htmlContent.replace('src="https://unpkg.com/lucide@latest"', 'src="lucide.min.js"');
-                
-                zip.file('index.html', htmlContent);
-
-                // 4. Cria o ficheiro LEIA-ME
-                const readme = `Visões IP - Pacote Offline
-
-Para utilizar este sistema sem internet:
-1. Mantenha todos os ficheiros (index.html, tailwind.js, peerjs.min.js, lucide.min.js) nesta mesma pasta.
-   * Se algum ficheiro .js contiver um aviso de erro, siga as instruções dentro dele para obter o código manualmente.
-2. Num computador, abra o ficheiro 'index.html' no seu navegador.
-
-Para ligar Câmaras IP de Segurança:
-- Funciona perfeitamente sem qualquer servidor extra.
-
-Para ligar a Câmara do Telemóvel (Modo WebRTC):
-- O telemóvel e o PC precisam de uma forma de trocar os códigos WebRTC sem internet.
-- Terá de iniciar o Servidor PeerJS num computador da sua rede:
-  1. Instale o Node.js (https://nodejs.org/)
-  2. Abra a Linha de Comandos (CMD/Terminal)
-  3. Execute: npx peerjs --port 9000 --path /myapp
-- Por fim, vá às "Configurações (Offline)" no site Visões IP, ative o "Servidor Local" e introduza o IP desse computador.`;
-                
-                zip.file('LEIA-ME.txt', readme);
-
-                txt.innerText = 'A gerar ZIP...';
-
-                // 5. Gera o ficheiro ZIP e despoleta o download
-                const blob = await zip.generateAsync({ type: 'blob' });
-                const url = URL.createObjectURL(blob);
-                
-                const a = document.createElement('a');
-                a.href = url;
-                a.download = 'Visoes_IP_Offline.zip';
-                document.body.appendChild(a);
-                a.click();
-                document.body.removeChild(a);
-                URL.revokeObjectURL(url);
-
-                // Sucesso
-                iconContainer.innerHTML = '<i data-lucide="check" class="w-5 h-5"></i>';
-                btn.classList.replace('bg-slate-600', 'bg-emerald-600');
-                btn.classList.replace('hover:bg-slate-500', 'hover:bg-emerald-500');
-                txt.innerText = 'Transferência Concluída!';
-                lucide.createIcons();
-
-            } catch (err) {
-                console.error("Erro Crítico:", err);
-                alert("Ocorreu um erro ao criar o pacote offline. Verifique a consola do navegador.");
-                iconContainer.innerHTML = '<i data-lucide="download-cloud" class="w-5 h-5"></i>';
-                txt.innerText = 'Tentar novamente';
-                btn.classList.replace('bg-slate-600', 'bg-red-600');
-                btn.classList.replace('hover:bg-slate-500', 'hover:bg-red-500');
-                lucide.createIcons();
-            } finally {
-                setTimeout(() => {
-                    btn.disabled = false;
-                    btn.className = "w-full bg-emerald-600 hover:bg-emerald-500 px-6 py-3 rounded-xl font-semibold flex items-center justify-center gap-2 transition-colors";
-                    iconContainer.innerHTML = '<i data-lucide="download-cloud" class="w-5 h-5"></i>';
-                    txt.innerText = 'Descarregar Pacote (.zip)';
-                    lucide.createIcons();
-                }, 4000);
-            }
-        }
-
-        // Função que retorna as configurações corretas para o servidor WebRTC
+        // Configuração do Peer (Offline ou Nuvem)
         function getPeerConfig() {
-            const useLocal = localStorage.getItem('cfg-use-local') === 'true';
-            
-            if (!useLocal) {
-                return { debug: 2 }; // Usa o servidor cloud padrão do PeerJS
+            const localIp = document.getElementById('cfg-ip').value;
+            if (localIp) {
+                return { host: localIp, port: 9000, path: '/myapp', debug: 1 };
             }
-
-            // Usa o servidor local da intranet
-            return {
-                host: localStorage.getItem('cfg-ip') || 'localhost',
-                port: parseInt(localStorage.getItem('cfg-port')) || 9000,
-                path: '/myapp',
-                debug: 2,
-                secure: false // Em intranets locais normalmente não há HTTPS configurado
-            };
+            return { debug: 1 };
         }
 
-        // Inicializar
-        loadSettings();
-
-        // NAVEGAÇÃO
-        function showScreen(screenName) {
-            Object.values(screens).forEach(s => s.classList.add('hidden'));
-            screens[screenName].classList.remove('hidden');
-            screens[screenName].classList.add('flex');
-        }
-
-        // --- LÓGICA DA CÂMARA IP DE SEGURANÇA ---
-        function startIPCamMode() {
-            showScreen('ipcam');
-        }
-
-        function connectIPCam() {
-            const ip = document.getElementById('ipcam-ip').value.trim();
-            let path = document.getElementById('ipcam-path').value.trim();
-            const user = document.getElementById('ipcam-user').value.trim();
-            const pass = document.getElementById('ipcam-pass').value.trim();
-
-            if (!ip) {
-                alert("Por favor, insira o IP da câmara.");
-                return;
-            }
-
-            if (path && !path.startsWith('/')) {
-                path = '/' + path;
-            }
-
-            let streamUrl = 'http://';
-            if (user || pass) {
-                streamUrl += `${encodeURIComponent(user)}:${encodeURIComponent(pass)}@`;
-            }
-            streamUrl += ip;
-            if (path) {
-                streamUrl += path;
-            }
-
-            const viewer = document.getElementById('ipcam-viewer');
-            const noSignal = document.getElementById('ipcam-no-signal');
-
-            viewer.onload = () => {
-                noSignal.style.display = 'none';
-                viewer.classList.remove('hidden');
-            };
-
-            viewer.onerror = () => {
-                alert("Não foi possível carregar o vídeo. Verifique se os dados estão corretos ou se há um bloqueio de rede.");
-                viewer.classList.add('hidden');
-                noSignal.style.display = 'flex';
-            };
-
-            viewer.src = streamUrl;
-        }
-
-        // --- LÓGICA DO TRANSMISSOR (Câmara do Telemóvel) ---
+        // Lógica do Transmissor (Celular)
         async function startTransmitter() {
+            const resType = document.getElementById('tx-resolution').value;
+            let constraints = { audio: false };
+
+            // Definição de resoluções (Sempre Horizontal)
+            if (resType === '4k') {
+                constraints.video = { width: { ideal: 3840 }, height: { ideal: 2160 }, facingMode: 'environment' };
+            } else if (resType === '1080p') {
+                constraints.video = { width: { ideal: 1920 }, height: { ideal: 1080 }, facingMode: 'environment' };
+            } else {
+                constraints.video = { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'environment' };
+            }
+
             try {
-                localStream = await navigator.mediaDevices.getUserMedia({ 
-                    video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } }, 
-                    audio: false 
-                });
+                localStream = await navigator.mediaDevices.getUserMedia(constraints);
+                const videoEl = document.getElementById('local-video');
+                videoEl.srcObject = localStream;
                 
-                document.getElementById('local-video').srcObject = localStream;
                 showScreen('transmitter');
 
-                const randomId = Math.random().toString(36).substring(2, 8).toUpperCase();
+                const id = Math.random().toString(36).substring(2, 6).toUpperCase();
+                peer = new Peer(id, getPeerConfig());
                 
-                // Inicializa o Peer com as configurações adequadas (Local ou Nuvem)
-                peer = new Peer(randomId, getPeerConfig());
-
-                peer.on('open', (id) => {
-                    document.getElementById('my-peer-id').innerText = id;
+                peer.on('open', i => document.getElementById('my-peer-id').innerText = i);
+                
+                // Quando o Receptor PC conectar, envia o sinal
+                peer.on('connection', conn => {
+                    peer.call(conn.peer, localStream);
                 });
 
-                peer.on('connection', (conn) => {
-                    document.getElementById('tx-status').innerText = "Monitor ligado! A enviar vídeo...";
-                    document.getElementById('tx-status').className = "text-sm text-emerald-400 mt-3 font-semibold";
-                    
-                    const call = peer.call(conn.peer, localStream);
-                    
-                    call.on('close', () => {
-                        document.getElementById('tx-status').innerText = "Monitor desligado. A aguardar nova ligação...";
-                        document.getElementById('tx-status').className = "text-sm text-amber-400 mt-3 animate-pulse";
-                    });
+                peer.on('error', err => {
+                    console.error(err);
+                    alert("Erro de Conexão: " + err.type);
                 });
 
-                peer.on('error', (err) => {
-                    console.error("PeerJS Error:", err);
-                    alert("Erro no WebRTC: " + err.type + "\n\nSe estiver a usar o servidor local, confirme se ele está a correr e se o IP/Porta estão corretos.");
-                });
-
-            } catch (err) {
-                console.error(err);
-                alert("Erro ao aceder à câmara. Confirme se concedeu as permissões.");
+            } catch (e) { 
+                alert("Erro: Câmera não suportada ou permissão negada. Certifique-se de usar HTTPS ou Localhost."); 
             }
         }
 
-        function copyId() {
-            const id = document.getElementById('my-peer-id').innerText;
-            if(id && id !== 'Aguarde...') {
-                navigator.clipboard.writeText(id).then(() => {
-                    alert('Código copiado: ' + id);
-                });
-            }
-        }
-
-        // --- LÓGICA DO RECETOR (Monitor / Computador) ---
+        // Lógica do Receptor (PC / OBS)
         function startReceiver() {
             showScreen('receiver');
-            document.getElementById('btn-connect').disabled = true;
-            document.getElementById('rx-status').innerText = "A iniciar recetor...";
-            
-            // Inicializa o Peer com as configurações adequadas (Local ou Nuvem)
             peer = new Peer(getPeerConfig());
             
-            peer.on('open', (id) => {
-                console.log("Monitor pronto. ID:", id);
-                document.getElementById('rx-status').innerText = "Pronto. Digite o código da câmara e ligue.";
-                document.getElementById('btn-connect').disabled = false;
-            });
-
-            peer.on('call', (call) => {
-                currentCall = call;
+            peer.on('call', call => {
                 call.answer();
-
-                call.on('stream', (remoteStream) => {
-                    document.getElementById('rx-status').innerText = "Ligado! Imagem recebida.";
-                    document.getElementById('rx-status').className = "text-sm text-emerald-400 mt-3 font-semibold";
-                    document.getElementById('connect-panel').classList.add('opacity-50');
-                    document.getElementById('btn-connect').disabled = false;
-
-                    document.getElementById('no-signal').style.display = 'none';
-                    const videoEl = document.getElementById('remote-video');
-                    videoEl.srcObject = remoteStream;
-                    videoEl.play();
+                call.on('stream', stream => {
+                    document.getElementById('no-signal').classList.add('hidden');
+                    const v = document.getElementById('remote-video');
+                    v.srcObject = stream;
+                    v.play();
                 });
-
-                call.on('close', () => {
-                    document.getElementById('rx-status').innerText = "Câmara desligada.";
-                    document.getElementById('rx-status').className = "text-sm text-amber-400 mt-3";
-                    document.getElementById('connect-panel').classList.remove('opacity-50');
-                    document.getElementById('no-signal').style.display = 'flex';
-                    document.getElementById('remote-video').srcObject = null;
-                    document.getElementById('btn-connect').disabled = false;
-                });
-            });
-
-            peer.on('error', (err) => {
-                console.error("PeerJS Error:", err);
-                const rxStatus = document.getElementById('rx-status');
-                
-                if (err.type === 'peer-unavailable') {
-                    rxStatus.innerText = "Erro: Código inválido ou câmara offline.";
-                } else if (err.type === 'network') {
-                    rxStatus.innerText = "Erro de rede: O servidor local está a correr?";
-                } else {
-                    rxStatus.innerText = "Erro: " + err.type;
-                }
-                
-                rxStatus.className = "text-sm text-red-400 mt-3 font-semibold";
-                document.getElementById('connect-panel').classList.remove('opacity-50');
-                document.getElementById('btn-connect').disabled = false;
             });
         }
 
         function connectToTransmitter() {
-            const targetId = document.getElementById('target-id').value.trim().toUpperCase();
-            if (!targetId) return;
-
-            document.getElementById('btn-connect').disabled = true;
-            document.getElementById('rx-status').innerText = "A procurar câmara...";
-            document.getElementById('rx-status').className = "text-sm text-blue-400 mt-3 animate-pulse";
-
-            const conn = peer.connect(targetId);
+            const tid = document.getElementById('target-id').value.toUpperCase();
+            if(!tid) return;
             
-            conn.on('open', () => {
-                document.getElementById('rx-status').innerText = "A solicitar imagem...";
-            });
-
-            conn.on('error', () => {
-                document.getElementById('rx-status').innerText = "Falha ao ligar.";
-                document.getElementById('rx-status').className = "text-sm text-red-400 mt-3";
-                document.getElementById('btn-connect').disabled = false;
-            });
+            const btn = document.querySelector('#screen-receiver button');
+            const originalText = btn.innerText;
+            btn.innerText = "CONECTANDO...";
+            
+            peer.connect(tid);
+            
+            // Timeout simples para resetar o botão se não conectar
+            setTimeout(() => { btn.innerText = originalText; }, 3000);
         }
 
-        // --- LIMPEZA ---
-        function stopAndHome() {
-            if (localStream) {
-                localStream.getTracks().forEach(track => track.stop());
-                localStream = null;
-            }
-            if (peer) {
-                peer.destroy();
-                peer = null;
-            }
-            if(currentCall) {
-                currentCall.close();
-                currentCall = null;
-            }
-            
-            document.getElementById('local-video').srcObject = null;
-            document.getElementById('remote-video').srcObject = null;
-            document.getElementById('no-signal').style.display = 'flex';
-            document.getElementById('connect-panel').classList.remove('opacity-50');
-            document.getElementById('target-id').value = '';
-            document.getElementById('btn-connect')?.removeAttribute('disabled');
-            
-            document.getElementById('ipcam-viewer').src = '';
-            document.getElementById('ipcam-viewer').classList.add('hidden');
-            document.getElementById('ipcam-no-signal').style.display = 'flex';
+        // Ativa o modo Clean Feed para captura limpa
+        function toggleVJMode() {
+            document.body.classList.toggle('vj-active');
+            // Tecla ESC para sair
+            const exitHandler = (e) => {
+                if(e.key === 'Escape') {
+                    document.body.classList.remove('vj-active');
+                    window.removeEventListener('keydown', exitHandler);
+                }
+            };
+            window.addEventListener('keydown', exitHandler);
+        }
 
-            showScreen('home');
+        // Ajusta como o vídeo preenche o espaço 16:9
+        function updateVJStyle() {
+            const fit = document.getElementById('vj-aspect').value;
+            document.documentElement.style.setProperty('--vj-fit', fit);
         }
     </script>
 </body>
